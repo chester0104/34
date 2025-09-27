@@ -196,7 +196,7 @@ function getColumnType(
                     return 'datetime';
             }
         default:
-            assertNever(type);
+            assertNever(type as never);
     }
     return 'varchar';
 }
