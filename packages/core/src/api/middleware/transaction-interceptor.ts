@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { Observable, of } from 'rxjs';
 
 import { RequestContext } from '..';
-import { REQUEST_CONTEXT_KEY, REQUEST_CONTEXT_MAP_KEY } from '../../common/constants';
+import { REQUEST_CONTEXT_MAP_KEY } from '../../common/constants';
 import { TransactionWrapper } from '../../connection/transaction-wrapper';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { parseContext } from '../common/parse-context';
@@ -29,7 +29,8 @@ export class TransactionInterceptor implements NestInterceptor {
 
     intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
         const { isGraphQL, req } = parseContext(context);
-        const ctx: RequestContext | undefined = (req as any)[REQUEST_CONTEXT_KEY];
+        const map: Map<Function, RequestContext> | undefined = (req as any)[REQUEST_CONTEXT_MAP_KEY];
+        const ctx: RequestContext | undefined = map?.get(context.getHandler()) || map?.values().next().value;
         if (ctx) {
             const transactionMode = this.reflector.get<TransactionMode>(
                 TRANSACTION_MODE_METADATA_KEY,

@@ -12,7 +12,7 @@ import {
     TypeNode,
 } from 'graphql';
 
-import { REQUEST_CONTEXT_KEY } from '../../common/constants';
+import { REQUEST_CONTEXT_MAP_KEY } from '../../common/constants';
 import { Injector } from '../../common/injector';
 import { ConfigService } from '../../config/config.service';
 import { CustomFieldConfig, CustomFields } from '../../config/custom-field/custom-field-types';
@@ -45,9 +45,12 @@ export class ValidateCustomFieldsInterceptor implements NestInterceptor {
             const gqlExecutionContext = GqlExecutionContext.create(context);
             const { operation, schema } = parsedContext.info;
             const variables = gqlExecutionContext.getArgs();
-            const ctx: RequestContext = (parsedContext.req as any)[REQUEST_CONTEXT_KEY];
+            const map: Map<Function, RequestContext> | undefined = (parsedContext.req as any)[
+                REQUEST_CONTEXT_MAP_KEY
+            ];
+            const ctx: RequestContext | undefined = map?.values().next().value;
 
-            if (operation.operation === 'mutation') {
+            if (ctx && operation.operation === 'mutation') {
                 const inputTypeNames = this.getArgumentMap(operation, schema);
                 for (const [inputName, typeName] of Object.entries(inputTypeNames)) {
                     if (this.inputsWithCustomFields.has(typeName)) {

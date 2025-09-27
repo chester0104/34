@@ -4,7 +4,7 @@ import { Permission } from '@vendure/common/lib/generated-types';
 import { Request, Response } from 'express';
 import { GraphQLResolveInfo } from 'graphql';
 
-import { REQUEST_CONTEXT_KEY } from '../../common/constants';
+import { REQUEST_CONTEXT_MAP_KEY } from '../../common/constants';
 import { ForbiddenError } from '../../common/error/errors';
 import { ConfigService } from '../../config/config.service';
 import { LogLevel } from '../../config/logger/vendure-logger';
@@ -53,8 +53,9 @@ export class AuthGuard implements CanActivate {
         const isPublic = !!permissions && permissions.includes(Permission.Public);
         const hasOwnerPermission = !!permissions && permissions.includes(Permission.Owner);
         let requestContext: RequestContext;
+        const map: Map<Function, RequestContext> | undefined = (req as any)[REQUEST_CONTEXT_MAP_KEY];
         if (isFieldResolver) {
-            requestContext = (req as any)[REQUEST_CONTEXT_KEY];
+            requestContext = map?.values().next().value;
         } else {
             const session = await this.getSession(req, res, hasOwnerPermission);
             requestContext = await this.requestContextService.fromRequest(req, info, permissions, session);
@@ -68,7 +69,7 @@ export class AuthGuard implements CanActivate {
                     session,
                 );
             }
-            (req as any)[REQUEST_CONTEXT_KEY] = requestContext;
+            this.setRequestContext(req, context.getHandler(), requestContext);
         }
 
         if (authDisabled || !permissions || isPublic) {
@@ -82,6 +83,15 @@ export class AuthGuard implements CanActivate {
                 return canActivate;
             }
         }
+    }
+
+    private setRequestContext(req: any, handler: Function, ctx: RequestContext) {
+        let map: Map<Function, RequestContext> = (req as any)[REQUEST_CONTEXT_MAP_KEY];
+        if (!map) {
+            map = new Map();
+            (req as any)[REQUEST_CONTEXT_MAP_KEY] = map;
+        }
+        map.set(handler, ctx);
     }
 
     private async setActiveChannel(

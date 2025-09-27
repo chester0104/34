@@ -3,7 +3,7 @@ import { StockMovementType } from '@vendure/common/lib/generated-types';
 import { GraphQLSchema } from 'graphql';
 import { GraphQLDateTime, GraphQLJSON } from 'graphql-scalars';
 
-import { REQUEST_CONTEXT_KEY } from '../../common/constants';
+import { REQUEST_CONTEXT_MAP_KEY } from '../../common/constants';
 import { InternalServerError } from '../../common/error/errors';
 import {
     adminErrorOperationTypeResolvers,
@@ -206,8 +206,9 @@ function generateCustomFieldRelationResolvers(
             let resolver: IFieldResolver<any, any>;
             if (isRelationalType(fieldDef)) {
                 resolver = async (source: any, args: any, context: any) => {
-                    const ctx: RequestContext = context.req[REQUEST_CONTEXT_KEY];
-                    if (!userHasPermissionsOnCustomField(ctx, fieldDef)) {
+                    const map: Map<Function, RequestContext> | undefined = context.req[REQUEST_CONTEXT_MAP_KEY];
+                    const ctx: RequestContext | undefined = map?.values().next().value;
+                    if (!ctx || !userHasPermissionsOnCustomField(ctx, fieldDef)) {
                         return null;
                     }
                     const eagerEntity = source[fieldDef.name];
@@ -235,8 +236,9 @@ function generateCustomFieldRelationResolvers(
                 };
             } else {
                 resolver = async (source: any, args: any, context: any) => {
-                    const ctx: RequestContext = context.req[REQUEST_CONTEXT_KEY];
-                    if (!userHasPermissionsOnCustomField(ctx, fieldDef)) {
+                    const map: Map<Function, RequestContext> | undefined = context.req[REQUEST_CONTEXT_MAP_KEY];
+                    const ctx: RequestContext | undefined = map?.values().next().value;
+                    if (!ctx || !userHasPermissionsOnCustomField(ctx, fieldDef)) {
                         return null;
                     }
                     return source[fieldDef.name];
