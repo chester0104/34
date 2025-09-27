@@ -22,11 +22,12 @@ export const Ctx = createParamDecorator((data, ctx: ExecutionContext) => {
     const getContext = (req: any) => {
         // eslint-disable-next-line @typescript-eslint/ban-types
         const map: Map<Function, any> | undefined = req[REQUEST_CONTEXT_MAP_KEY];
+        const handler = ctx.getHandler();
 
         // If a map contains associated transactional context with this handler
         // we have to use it. It means that this handler was wrapped with @Transaction decorator.
         // Otherwise use default context.
-        return map?.get(ctx.getHandler()) || req[REQUEST_CONTEXT_KEY];
+        return map?.get(handler);
     };
 
     if (ctx.getType<ContextType | 'graphql'>() === 'graphql') {

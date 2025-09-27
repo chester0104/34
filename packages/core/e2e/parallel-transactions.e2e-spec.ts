@@ -14,6 +14,7 @@ import {
     CREATE_PRODUCT,
     CREATE_PRODUCT_OPTION_GROUP,
     CREATE_PRODUCT_VARIANTS,
+    GET_PRODUCT_WITH_VARIANTS,
 } from './graphql/shared-definitions';
 
 describe('Parallel transactions', () => {
@@ -124,6 +125,37 @@ describe('Parallel transactions', () => {
         const results = await Promise.all(createVariantMutations);
         expect(results.length).toBe(CONCURRENCY_LIMIT);
     }, 100000);
+
+    // https://github.com/vendure-ecommerce/vendure/issues/1158
+    it('does not mix up activeOrder in parallel requests', async () => {
+        const { product } = await adminClient.query(GET_PRODUCT_WITH_VARIANTS, { id: 'T_1' });
+
+        const shopClient1 = createTestEnvironment(testConfig()).shopClient;
+        await shopClient1.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+
+        const shopClient2 = createTestEnvironment(testConfig()).shopClient;
+        await shopClient2.asUserWithCredentials('trevor.kunde6@hotmail.com', 'test');
+
+        const marker1 = 'client1';
+        const marker2 = 'client2';
+
+        const promise1 = shopClient1.query(ADD_ITEM_AND_SET_MARKER, {
+            productVariantId: product?.variants[2].id,
+            quantity: 1,
+            marker: marker1,
+        });
+
+        const promise2 = shopClient2.query(ADD_ITEM_AND_SET_MARKER, {
+            productVariantId: product?.variants[3].id,
+            quantity: 1,
+            marker: marker2,
+        });
+
+        const [result1, result2] = await Promise.all([promise1, promise2]);
+
+        expect(result1.addItemToOrderAndSetMarker.customFields.marker).toBe(marker1);
+        expect(result2.addItemToOrderAndSetMarker.customFields.marker).toBe(marker2);
+    });
 });
 
 const SLOW_MUTATION = gql`
@@ -135,5 +167,22 @@ const SLOW_MUTATION = gql`
 const ATTEMPT_DEADLOCK = gql`
     mutation AttemptDeadlock {
         attemptDeadlock
+    }
+`;
+
+const ADD_ITEM_AND_SET_MARKER = gql`
+    mutation AddItemToOrderAndSetMarker($productVariantId: ID!, $quantity: Int!, $marker: String!) {
+        addItemToOrderAndSetMarker(
+            productVariantId: $productVariantId
+            quantity: $quantity
+            marker: $marker
+        ) {
+            ...on Order {
+                code
+                customFields {
+                    marker
+                }
+            }
+        }
     }
 `;

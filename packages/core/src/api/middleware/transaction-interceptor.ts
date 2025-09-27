@@ -28,8 +28,10 @@ export class TransactionInterceptor implements NestInterceptor {
     ) {}
 
     intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
-        const { isGraphQL, req } = parseContext(context);
-        const ctx: RequestContext | undefined = (req as any)[REQUEST_CONTEXT_KEY];
+        const { req } = parseContext(context);
+        const map: Map<Function, RequestContext> | undefined = (req as any)[REQUEST_CONTEXT_MAP_KEY];
+        const ctx = map?.get(context.getHandler());
+
         if (ctx) {
             const transactionMode = this.reflector.get<TransactionMode>(
                 TRANSACTION_MODE_METADATA_KEY,
@@ -44,7 +46,7 @@ export class TransactionInterceptor implements NestInterceptor {
                 this.transactionWrapper.executeInTransaction(
                     ctx,
                     _ctx => {
-                        this.registerTransactionalContext(_ctx, context.getHandler(), req);
+                        this.registerContext(_ctx, context.getHandler(), req);
 
                         return next.handle();
                     },
@@ -66,7 +68,7 @@ export class TransactionInterceptor implements NestInterceptor {
      * @param req Request object
      */
     // eslint-disable-next-line @typescript-eslint/ban-types
-    registerTransactionalContext(ctx: RequestContext, handler: Function, req: any) {
+    registerContext(ctx: RequestContext, handler: Function, req: any) {
         // eslint-disable-next-line @typescript-eslint/ban-types
         const map: Map<Function, RequestContext> = req[REQUEST_CONTEXT_MAP_KEY] || new Map();
         map.set(handler, ctx);

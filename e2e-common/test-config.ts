@@ -12,6 +12,8 @@ import { DataSourceOptions } from 'typeorm';
 import { fileURLToPath } from 'url';
 
 import { getPackageDir } from './get-package-dir';
+import { DefaultAssetNamingStrategy } from '../../src/config/asset-naming-strategy/default-asset-naming-strategy';
+import { VendureConfig } from '../../src/config/vendure-config';
 
 declare global {
     namespace NodeJS {
@@ -58,6 +60,9 @@ export const testConfig = () => {
         },
         importExportOptions: {
             importAssetsDir: path.join(packageDir, 'fixtures/assets'),
+        },
+        customFields: {
+            Order: [{ name: 'marker', type: 'string' }],
         },
         dbConnectionOptions: getDbConfig(),
     });

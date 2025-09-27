@@ -4,7 +4,7 @@ import { Permission } from '@vendure/common/lib/generated-types';
 import { Request, Response } from 'express';
 import { GraphQLResolveInfo } from 'graphql';
 
-import { REQUEST_CONTEXT_KEY } from '../../common/constants';
+import { REQUEST_CONTEXT_KEY, REQUEST_CONTEXT_MAP_KEY } from '../../common/constants';
 import { ForbiddenError } from '../../common/error/errors';
 import { ConfigService } from '../../config/config.service';
 import { LogLevel } from '../../config/logger/vendure-logger';
@@ -69,6 +69,7 @@ export class AuthGuard implements CanActivate {
                 );
             }
             (req as any)[REQUEST_CONTEXT_KEY] = requestContext;
+            this.registerContext(requestContext, context.getHandler(), req);
         }
 
         if (authDisabled || !permissions || isPublic) {
@@ -82,6 +83,22 @@ export class AuthGuard implements CanActivate {
                 return canActivate;
             }
         }
+    }
+
+    /**
+     * Registers request context associated with execution handler function
+     *
+     * @param ctx request context
+     * @param handler handler function from ExecutionContext
+     * @param req Request object
+     */
+    // eslint-disable-next-line @typescript-eslint/ban-types
+    private registerContext(ctx: RequestContext, handler: Function, req: any) {
+        // eslint-disable-next-line @typescript-eslint/ban-types
+        const map: Map<Function, RequestContext> = (req as any)[REQUEST_CONTEXT_MAP_KEY] || new Map();
+        map.set(handler, ctx);
+
+        (req as any)[REQUEST_CONTEXT_MAP_KEY] = map;
     }
 
     private async setActiveChannel(

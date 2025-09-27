@@ -4,6 +4,8 @@ import {
     AssetType,
     Country,
     Ctx,
+    Order,
+    OrderService,
     PluginCommonModule,
     Product,
     ProductAsset,
@@ -69,6 +71,25 @@ export class SlowMutationResolver {
     }
 }
 
+@Resolver()
+export class RaceConditionResolver {
+    constructor(private orderService: OrderService) {}
+
+    @Transaction()
+    @Mutation()
+    async addItemToOrderAndSetMarker(
+        @Ctx() ctx: RequestContext,
+        @Args() args: { productVariantId: string; quantity: number; marker: string },
+    ) {
+        const order = await this.orderService.addItemToOrder(ctx, args.productVariantId, args.quantity);
+        if ((order as Order).lines) {
+            await new Promise(resolve => setTimeout(resolve, 50));
+            return this.orderService.setCustomFields(ctx, { marker: args.marker });
+        }
+        return order;
+    }
+}
+
 @VendurePlugin({
     imports: [PluginCommonModule],
     adminApiExtensions: {
@@ -77,6 +98,18 @@ export class SlowMutationResolver {
             extend type Mutation {
                 slowMutation(delay: Int!): Boolean!
                 attemptDeadlock: Boolean!
+            }
+        `,
+    },
+    shopApiExtensions: {
+        resolvers: [RaceConditionResolver],
+        schema: gql`
+            extend type Mutation {
+                addItemToOrderAndSetMarker(
+                    productVariantId: ID!
+                    quantity: Int!
+                    marker: String!
+                ): Order
             }
         `,
     },
